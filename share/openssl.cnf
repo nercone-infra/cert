@@ -1,0 +1,20 @@
+# OpenSSL configuration of the cert images (OPENSSL_CONF).
+# Every TLS connection these images make goes to the Conet CA, so the
+# defaults are the Conet TLS settings.
+
+openssl_conf = openssl_init
+
+[openssl_init]
+ssl_conf = ssl_module
+
+[ssl_module]
+system_default = conet_tls
+
+[conet_tls]
+MinProtocol = TLSv1.2
+MaxProtocol = TLSv1.3
+CipherString = ECDHE-ECDSA-AES256-GCM-SHA384
+Ciphersuites = TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256
+Groups = X25519MLKEM768:SecP384r1MLKEM1024:SecP256r1MLKEM768:MLKEM1024:MLKEM768:secp384r1:secp256r1
+SignatureAlgorithms = ecdsa_secp384r1_sha384
+Options = -SessionTicket

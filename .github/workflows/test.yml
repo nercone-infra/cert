@@ -1,0 +1,42 @@
+name: Test
+
+# The Python package against the OpenSSL of the images, and a build of every image, through nercone-dev/workflows.
+# Runs on pull requests, and is called from release.yml, which builds and
+# publishes on every push to main.
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      skip-docker:
+        description: Do not build the images (release.yml builds them itself).
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# github.workflow is the caller's name when this runs from workflow_call;
+# "-test-" keeps this group apart from the caller's.
+concurrency:
+  group: ${{ github.workflow }}-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test
+    uses: nercone-dev/workflows/.github/workflows/test.yml@main
+    with:
+      platforms: linux-x86_64 linux-aarch64
+      # The images run Debian trixie's Python 3.13 and OpenSSL 3.5.
+      test-python: true
+      python-versions: "3.13"
+      openssl-versions: "3.5"
+      test-osv: true
+      # Not "inputs.docker != false": outside workflow_call the input is null,
+      # and null == false in expressions.
+      test-docker: ${{ !inputs.skip-docker }}
+      docker-images: |
+        cert cert
+        agent cert-agent

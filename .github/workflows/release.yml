@@ -1,0 +1,44 @@
+name: Release
+
+# Builds the images for linux/amd64 and linux/arm64 and publishes them to
+# ghcr.io/nercone-infra (latest and sha-COMMIT), through nercone-dev/workflows,
+# on every push to main and every day, so that Debian's updates reach the
+# images: the build argument TRIXIE_PACKAGES_VERSION changes with the archive.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test
+    uses: ./.github/workflows/test.yml
+    with:
+      # build-docker below builds every image anyway.
+      skip-docker: true
+
+  release:
+    name: Release
+    needs: test
+    permissions:
+      contents: read
+      packages: write
+    uses: nercone-dev/workflows/.github/workflows/release.yml@main
+    with:
+      platforms: linux-x86_64 linux-aarch64
+      build-docker: true
+      publish-docker: true
+      docker-images: |
+        cert cert
+        agent cert-agent
+      docker-debian-suite: trixie

@@ -1,0 +1,2 @@
+# TYPE    LISTEN    TARGET            OPTIONS
+server    7443      127.0.0.1:7443    proxy optional timeout=1m

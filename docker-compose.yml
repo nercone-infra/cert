@@ -1,0 +1,79 @@
+services:
+  conet:
+    container_name: cert-conet
+    image: ghcr.io/nercone-infra/conet-agent:latest
+    restart: unless-stopped
+    init: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    cap_add:
+      - NET_ADMIN
+    dns:
+      - 127.0.0.1
+    dns_opt:
+      - trust-ad
+    volumes:
+      - ./conet:/etc/conet.d:ro
+      - ./data/certs:/etc/certs:ro
+    environment:
+      - CONET_NAME=cert
+      - CONET_PRIVATE_KEY=${CONET_PRIVATE_KEY:?CONET_PRIVATE_KEY is required}
+      - CONET_PRESHARED_KEY=${CONET_PRESHARED_KEY:?CONET_PRESHARED_KEY is required}
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/conet-agent", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  cert:
+    container_name: cert
+    image: ghcr.io/nercone-infra/cert:latest
+    restart: unless-stopped
+    init: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    network_mode: service:conet
+    volumes:
+      - ./data/ca:/var/lib/ca
+      - ./data/certs:/etc/certs
+      - ./data/letsencrypt:/etc/letsencrypt:ro
+    environment:
+      # Must match etc/network of the conet repository
+      - CONET_DOMAIN=conet.internal
+      - CONET_PREFIX=10.64.0.0/24
+      - CERT_NAME=cert
+      - LETSENCRYPT_NAME=nercone.dev
+      # Members that receive the Let's Encrypt certificate (cert-agent with CERT_BUNDLES=conet letsencrypt)
+      - LETSENCRYPT_MEMBERS=proxy
+    depends_on:
+      conet:
+        condition: service_started
+        restart: true
+
+  letsencrypt:
+    container_name: cert-letsencrypt
+    image: certbot/dns-cloudflare:latest
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    entrypoint: ["/bin/sh", "/usr/local/lib/letsencrypt/entrypoint.sh"]
+    volumes:
+      - ./letsencrypt:/usr/local/lib/letsencrypt:ro
+      - ./data/letsencrypt:/etc/letsencrypt
+    environment:
+      - LETSENCRYPT_NAME=nercone.dev
+      - LETSENCRYPT_DOMAINS=nercone.dev *.nercone.dev nerc1.dev *.nerc1.dev diamondgotcat.net *.diamondgotcat.net d-g-c.net *.d-g-c.net
+      - LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL:-}
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN is required}
+      # Group of the cert server, which serves the key to LETSENCRYPT_MEMBERS
+      - CERT_GROUP=999

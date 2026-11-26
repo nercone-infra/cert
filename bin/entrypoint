@@ -1,0 +1,16 @@
+#!/bin/sh
+# Starts the cert server or the cert agent as the unprivileged user "cert".
+# The directories in CERT_WRITABLE are bind mounts created by Docker as root,
+# so they are handed over to "cert" before dropping privileges.
+set -eu
+set -f
+
+if [ "${1:-main}" = main ]; then
+    for DIRECTORY in ${CERT_WRITABLE}; do
+        mkdir -p "${DIRECTORY}"
+        chown -R cert:cert "${DIRECTORY}"
+    done
+fi
+
+exec setpriv --reuid=cert --regid=cert --clear-groups --no-new-privs \
+    python3 -m "${CERT_COMMAND}" "$@"
