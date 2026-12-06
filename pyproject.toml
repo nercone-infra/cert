@@ -3,7 +3,7 @@
 # OpenSSL (see Dockerfile), so it needs nothing beyond the standard library.
 
 [build-system]
-requires = ["uv_build>=0.11.29,<0.12.0"]
+requires = ["uv_build>=0.13.13,<0.14.0"]
 build-backend = "uv_build"
 
 [project]
