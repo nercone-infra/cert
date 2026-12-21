@@ -38,11 +38,8 @@ jobs:
   test:
     name: Test
     needs: build
-    # The Build makes the tests faster; it does not gate them.
-    if: ${{ !cancelled() }}
     uses: nercone-dev/workflows/.github/workflows/test.yml@main
     with:
-      build: true
       platforms: linux-x86_64 linux-aarch64
       # The images run Debian trixie's Python 3.13 and OpenSSL 3.5.
       test-python: true
