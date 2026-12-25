@@ -47,6 +47,6 @@ jobs:
       platforms: x86_64-linux aarch64-linux
       # The images run Debian trixie's Python 3.13 and OpenSSL 3.5.
       test-python: true
-      python-versions: "3.13"
+      python-versions: "3.13 3.14 3.15"
       openssl-versions: "3.5"
       test-osv: true
