@@ -1,54 +1,52 @@
 name: Test
 
-# The Python package against the OpenSSL of the images, and a build of every image, through nercone-dev/workflows.
-# Runs on pull requests, and is called from release.yml, which builds and
-# publishes on every push to main.
+# The Python package against the OpenSSL of the images, and a build of every image, through
+# nercone-dev/workflows. Runs on pull requests, and is called from release.yml, which builds
+# and publishes on every push to main.
 
 on:
   pull_request:
   workflow_dispatch:
   workflow_call:
     inputs:
-      skip-docker:
-        description: Do not build the images (release.yml builds them itself).
+      prebuilt:
+        description: The calling workflow has run the Build, as release.yml does.
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
 
-# github.workflow is the caller's name when this runs from workflow_call;
-# "-test-" keeps this group apart from the caller's.
+# github.workflow is the caller's name when this runs from workflow_call; "-test-" keeps
+# this group apart from the caller's.
 concurrency:
   group: ${{ github.workflow }}-test-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Prepares what the test job would prepare for itself (see nercone-dev/workflows, docs/build.md).
-  # macOS is left out: its runners are scarce, and its jobs prepare for themselves.
+  # What the tests work on (nercone-dev/workflows, docs/build.md). In a run for a release,
+  # release.yml has built it.
   build:
     name: Build
+    if: ${{ !inputs.prebuilt }}
     uses: nercone-dev/workflows/.github/workflows/build.yml@main
     with:
-      platforms: linux-x86_64 linux-aarch64
-      python-versions: "3.13"
-      openssl-versions: "3.5"
+      platforms: x86_64-linux aarch64-linux
       build-python: true
+      build-docker: true
+      docker-images: |
+        cert cert
+        agent cert-agent
 
   test:
     name: Test
     needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     uses: nercone-dev/workflows/.github/workflows/test.yml@main
     with:
-      platforms: linux-x86_64 linux-aarch64
+      platforms: x86_64-linux aarch64-linux
       # The images run Debian trixie's Python 3.13 and OpenSSL 3.5.
       test-python: true
       python-versions: "3.13"
       openssl-versions: "3.5"
       test-osv: true
-      # Not "inputs.docker != false": outside workflow_call the input is null,
-      # and null == false in expressions.
-      test-docker: ${{ !inputs.skip-docker }}
-      docker-images: |
-        cert cert
-        agent cert-agent
